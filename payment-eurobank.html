@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EuroBank Pay - Portal Client</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;font-family:Arial,Helvetica,sans-serif;}
+  body{background:#eef1f6;min-height:100vh;color:#1e293b;display:flex;justify-content:center;}
+  
+  /* Layout global */
+  .app-container {display:flex; flex-direction:column; width:100%; max-width:900px; min-height:100vh; background:#f8fafc;}
+  
+  /* Header */
+  .app-header {background:#fff; padding:15px 20px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; position:sticky; top:0; z-index:100;}
+  .user-info {display:flex; align-items:center; gap:12px;}
+  .user-avatar {width:40px;height:40px;background:#0A1A3A;color:#fff;border-radius:50%;display:flex;justify-content:center;align-items:center;font-size:16px;font-weight:800;}
+  .user-name {font-size:15px;font-weight:800;color:#0f172a;}
+  .user-role {font-size:11px;color:#64748b;text-transform:uppercase;}
+  
+  .lang-selector{display:flex;gap:4px;}
+  .lang-btn{background:#f8fafc;border:1px solid #cbd5e1;color:#64748b;padding:5px 8px;border-radius:6px;font-size:10px;font-weight:700;cursor:pointer;transition:0.2s;}
+  .lang-btn.active{background:#0A1A3A;color:#fff;border-color:#0A1A3A;}
+
+  /* Navigation Tabs */
+  .nav-tabs {display:flex; background:#fff; border-bottom:1px solid #e2e8f0; padding:0 20px; gap:20px;}
+  .nav-tab {padding:15px 5px; font-size:13px; font-weight:700; color:#64748b; cursor:pointer; border-bottom:3px solid transparent; transition:0.2s; text-transform:uppercase;}
+  .nav-tab:hover {color:#0A1A3A;}
+  .nav-tab.active {color:#0A1A3A; border-bottom-color:#0A1A3A;}
+
+  /* Contenu principal */
+  .main-content {padding:24px 20px; flex:1;}
+  
+  /* Cartes et Panels */
+  .panel{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:24px;box-shadow:0 4px 15px rgba(10,26,58,.03);margin-bottom:20px;animation:slideUp .4s ease;}
+  .panel h2{font-size:18px;font-weight:800;color:#0f172a;margin-bottom:6px;}
+  .panel .sub{font-size:13px;color:#64748b;margin-bottom:20px;line-height:1.5;}
+  
+  /* Status Cards */
+  .status-card {border-radius:16px;padding:24px;text-align:center;margin-bottom:20px;position:relative;overflow:hidden;}
+  .status-card.pending {background:linear-gradient(135deg, #fffbeb, #fef3c7); border:1px solid #fde68a;}
+  .status-card.review {background:linear-gradient(135deg, #e0f2fe, #bae6fd); border:1px solid #7dd3fc;}
+  .status-card.approved {background:linear-gradient(135deg, #f0fdf4, #dcfce7); border:1px solid #bbf7d0;}
+  
+  .status-icon {width:64px;height:64px;border-radius:50%;display:inline-flex;justify-content:center;align-items:center;font-size:30px;margin-bottom:16px;background:#fff;box-shadow:0 4px 10px rgba(0,0,0,0.05);}
+  .pending .status-icon {color:#b45309;}
+  .review .status-icon {color:#0284c7;}
+  .approved .status-icon {color:#16a34a;}
+  
+  .status-title {font-size:20px;font-weight:900;margin-bottom:8px;}
+  .pending .status-title {color:#b45309;}
+  .review .status-title {color:#0284c7;}
+  .approved .status-title {color:#16a34a;}
+  
+  .status-sub {font-size:13px;font-weight:500;}
+  .pending .status-sub {color:#92400e;}
+  .review .status-sub {color:#0369a1;}
+  .approved .status-sub {color:#166534;}
+
+  /* Informations */
+  .badge-ref{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:#f8fafc;border:1px dashed #cbd5e1;color:#0A1A3A;padding:12px;border-radius:12px;font-size:14px;font-weight:800;font-family:monospace;margin-bottom:16px;width:100%;}
+  .info-row{display:flex;justify-content:space-between;padding:14px 0;border-bottom:1px solid #f1f5f9;font-size:14px;}
+  .info-row:last-child{border-bottom:none;}
+  .info-row .lbl{color:#64748b;font-weight:500;}
+  .info-row .val{color:#0f172a;font-weight:700;text-align:right;font-family:monospace;}
+  
+  /* Chrono */
+  .countdown-box{background:#fef2f2;border:1px solid #fecaca;border-radius:12px;padding:20px;margin-bottom:20px;display:flex;align-items:center;justify-content:center;gap:16px;}
+  .countdown-box i{font-size:28px;color:#dc2626;}
+  .countdown-text{display:flex;flex-direction:column;gap:2px;}
+  .countdown-label{font-size:11px;font-weight:800;color:#991b1b;text-transform:uppercase;letter-spacing:0.5px;}
+  .countdown-timer{font-size:26px;font-weight:900;color:#dc2626;font-family:monospace;letter-spacing:1px;}
+
+  /* Boutons */
+  .btn-gold{width:100%;background:linear-gradient(135deg,#1e3a8a,#0A1A3A);color:#fff;border:none;padding:16px;border-radius:12px;font-size:14px;font-weight:800;cursor:pointer;transition:.3s;display:flex;justify-content:center;align-items:center;gap:8px;}
+  .btn-gold:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(10,26,58,.2);}
+  .btn-gold:disabled{background:#cbd5e1;color:#94a3b8;cursor:not-allowed;transform:none;box-shadow:none;}
+  .btn-ghost{width:100%;background:#fff;border:1px solid #cbd5e1;color:#475569;padding:14px;border-radius:12px;font-size:13px;font-weight:700;cursor:pointer;transition:.2s;display:flex;justify-content:center;align-items:center;gap:8px;margin-top:10px;}
+  .btn-ghost:hover{background:#f8fafc;color:#0f172a;}
+  
+  /* Formulaires */
+  .bank-card{background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:16px;margin-bottom:14px;}
+  .bank-card .title{font-size:11px;letter-spacing:1px;text-transform:uppercase;color:#64748b;font-weight:700;margin-bottom:8px;}
+  .iban{font-family:monospace;font-size:14px;font-weight:800;color:#0f172a;word-break:break-all;margin-bottom:6px;}
+  .bank-meta{font-size:12px;color:#64748b;line-height:1.5;}
+  .copy-btn{background:#e8edf5;border:1px solid #c5cfe0;color:#0A1A3A;font-size:11px;font-weight:700;padding:6px 12px;border-radius:8px;cursor:pointer;transition:.2s;display:inline-flex;align-items:center;gap:4px;}
+  
+  .upload-zone{border:2px dashed #cbd5e1;background:#f8fafc;border-radius:14px;padding:30px 20px;text-align:center;cursor:pointer;transition:.3s; position:relative;}
+  .upload-zone:hover{border-color:#0A1A3A;background:#e8edf5;}
+  .upload-zone.has-file{border-style:solid;border-color:#16a34a;background:#f0fdf4;}
+  .upload-zone input{position:absolute;top:0;left:0;width:100%;height:100%;opacity:0;cursor:pointer;}
+  .upload-zone i{font-size:32px;color:#0A1A3A;margin-bottom:12px;display:block;}
+  .upload-zone.has-file i{color:#16a34a;}
+  .upload-zone .lbl{font-size:14px;font-weight:600;color:#0f172a;}
+  .upload-zone .hint{font-size:11px;color:#94a3b8;margin-top:8px;}
+  
+  .check-row{display:flex;align-items:flex-start;gap:12px;font-size:13px;color:#334155;line-height:1.5;margin:20px 0;cursor:pointer;}
+  .check-row input{margin-top:3px;accent-color:#0A1A3A;width:18px;height:18px;}
+  
+  .stepper{display:flex;justify-content:center;gap:8px;margin-bottom:24px;}
+  .stepper .dot{width:32px;height:32px;border-radius:50%;border:2px solid #cbd5e1;background:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#94a3b8;}
+  .stepper .dot.active{border-color:#0A1A3A;background:#e8edf5;color:#0A1A3A;}
+  .stepper .dot.done{border-color:#16a34a;background:#16a34a;color:#fff;}
+
+  .spinner{width:18px;height:18px;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:spin 1s linear infinite;display:none;}
+  .spinner.show{display:inline-block;}
+  
+  .toast-container{position:fixed;top:20px;right:20px;z-index:9999;display:flex;flex-direction:column;gap:10px;}
+  .toast{background:#fff;color:#0f172a;padding:14px 20px;border-radius:12px;box-shadow:0 8px 25px rgba(10,26,58,.15);font-size:14px;font-weight:600;border-left:4px solid #0A1A3A;transform:translateX(120%);transition:transform .3s;}
+  .toast.show{transform:translateX(0);}
+  
+  .page{display:none;}
+  .page.active{display:block;animation:slideUp .4s ease;}
+  
+  /* Desktop Layout */
+  @media(min-width: 768px) {
+    .main-content { padding:30px; display:grid; grid-template-columns: 1fr 1fr; gap:20px; align-items:start; }
+    .panel, .status-card, .countdown-box { margin-bottom:0; }
+    .full-width { grid-column: 1 / -1; }
+    .app-container { box-shadow: 0 0 50px rgba(0,0,0,0.05); }
+    .app-header { border-radius: 0; }
+  }
+  
+  @keyframes slideUp{from{opacity:0;transform:translateY(10px);}to{opacity:1;transform:translateY(0);}}
+  @keyframes spin{to{transform:rotate(360deg);}}
+</style>
+</head>
+<body>
+<div class="toast-container" id="toastContainer"></div>
+
+<div class="app-container">
+  <!-- HEADER GLOBAL -->
+  <header class="app-header">
+    <div class="user-info">
+      <div class="user-avatar">MB</div>
+      <div>
+        <div class="user-name">MARIANA BOUROS</div>
+        <div class="user-role" data-i18n="user_role">Client Premium</div>
+      </div>
+    </div>
+    <div class="lang-selector">
+      <button class="lang-btn active" onclick="setLang('ro', event)">RO</button>
+      <button class="lang-btn" onclick="setLang('en', event)">EN</button>
+      <button class="lang-btn" onclick="setLang('fr', event)">FR</button>
+      <button class="lang-btn" onclick="setLang('pt', event)">PT</button>
+    </div>
+  </header>
+
+  <!-- NAVIGATION -->
+  <div class="nav-tabs" id="mainNav">
+    <div class="nav-tab active" data-i18n="nav_dash" onclick="switchTab('tabDashboard', event)">Panou de control</div>
+    <div class="nav-tab" data-i18n="nav_payment" onclick="switchTab('tabPayment', event)">Plată</div>
+  </div>
+
+  <!-- VUE : TABLEAU DE BORD -->
+  <div id="tabDashboard" class="page active">
+    <div class="main-content" id="dashboardGrid">
+      <div style="text-align:center; grid-column:1/-1; padding:40px;"><i class="fas fa-spinner fa-spin" style="font-size:40px; color:#0A1A3A;"></i></div>
+    </div>
+  </div>
+
+  <!-- VUE : PAIEMENT -->
+  <div id="tabPayment" class="page">
+    <div class="main-content" style="display:block; max-width:600px; margin:0 auto;">
+      
+      <!-- Étape 1 -->
+      <div id="stepCoordonnees" class="panel">
+        <div class="stepper"><div class="dot active">1</div><div class="dot">2</div><div class="dot">3</div></div>
+        <h2 data-i18n="pay_h2">Efectuați plata</h2>
+        <p class="sub" data-i18n="pay_sub">Vă rugăm să efectuați transferul de 500,00 EUR.</p>
+
+        <div class="bank-card">
+          <div class="title" data-i18n="bank_holder">Titularul contului</div>
+          <div class="iban">PINTADU GAVINO</div>
+          <div class="bank-meta">Banca Progetto S.p.A. (Italia)</div>
+        </div>
+
+        <div class="bank-card">
+          <div class="title" data-i18n="bank_iban">IBAN de decontare</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+            <div class="iban">IT95B0326317200000008001069</div>
+            <button class="copy-btn" onclick="copyText('IT95B0326317200000008001069', 'IBAN')"><i class="fas fa-copy"></i></button>
+          </div>
+          <div class="bank-meta">BIC / SWIFT : <strong>IBLBITRR</strong></div>
+        </div>
+
+        <div class="bank-card" style="background:#fffbeb;border-color:#fde68a;">
+          <div class="title" style="color:#92400e;" data-i18n="bank_motif">Motivul transferului</div>
+          <div class="iban" style="color:#b45309;" data-i18n="motif_val">Urgență personală</div>
+        </div>
+
+        <button class="btn-gold" onclick="showStep('stepUpload')" data-i18n="btn_paid">Am efectuat transferul</button>
+      </div>
+
+      <!-- Étape 2 -->
+      <div id="stepUpload" class="panel" style="display:none;">
+        <div class="stepper"><div class="dot done">✓</div><div class="dot active">2</div><div class="dot">3</div></div>
+        <h2 data-i18n="upload_h2">Încărcați dovada</h2>
+        <p class="sub" data-i18n="upload_sub">Atașați dovada transferului de 500,00 EUR.</p>
+
+        <div class="upload-zone" id="uploadZone">
+          <input type="file" id="recuFile" accept="image/*,.pdf" onchange="handleUpload(this)">
+          <i class="fas fa-cloud-upload-alt" id="uploadIcon"></i>
+          <div class="lbl" id="uploadLabel" data-i18n="upload_btn">Faceți clic pentru a atașa chitanța</div>
+          <div class="hint" data-i18n="upload_hint">JPG / PNG / PDF — max 5 MB</div>
+        </div>
+
+        <label class="check-row">
+          <input type="checkbox" id="chkCert">
+          <span data-i18n="upload_cert">Certific că am efectuat transferul de 500,00 EUR.</span>
+        </label>
+
+        <button class="btn-gold" id="btnEnvoyer" onclick="envoyerRecu()">
+          <i class="fas fa-paper-plane" id="btnEnvoyerIcon"></i>
+          <span id="btnEnvoyerText" data-i18n="btn_send">Trimiteți dovada</span>
+          <div class="spinner" id="btnEnvoyerSpinner"></div>
+        </button>
+      </div>
+
+      <!-- Étape 3 -->
+      <div id="stepConfirmation" class="panel" style="display:none; text-align:center;">
+        <div class="stepper"><div class="dot done">✓</div><div class="dot done">✓</div><div class="dot active">3</div></div>
+        
+        <div style="width:80px;height:80px;border-radius:50%;background:#dcfce7;color:#16a34a;font-size:40px;display:inline-flex;justify-content:center;align-items:center;margin-bottom:20px;">
+          <i class="fas fa-check"></i>
+        </div>
+        
+        <h2 data-i18n="conf_title">Dovadă primită</h2>
+        <p class="sub" data-i18n="conf_sub">Documentul dvs. a fost trimis spre verificare.</p>
+
+        <div style="background:#f8fafc; border:1px dashed #cbd5e1; border-radius:12px; padding:15px; margin-bottom:20px;">
+          <span style="font-size:12px; color:#64748b; text-transform:uppercase; font-weight:700;" data-i18n="lbl_ref">Referință</span><br>
+          <span id="confRef" style="font-size:18px; font-family:monospace; font-weight:800; color:#0A1A3A;">-</span>
+        </div>
+
+        <button class="btn-gold" onclick="goToDashboard()">
+          <i class="fas fa-columns"></i> <span data-i18n="btn_dash">Accesați panoul de control</span>
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+</div>
+
+<script>
+  // ═══════════════════════════════════════════════════════════════
+  // CONFIGURATION SUPABASE
+  // ═══════════════════════════════════════════════════════════════
+  const SUPABASE_URL = 'https://ilxnwdiwvfkprlbzxwhz.supabase.co';
+  const SUPABASE_ANON_KEY = 'sb_publishable_XHsph3D_Ju2G2bbsOT2h1w_4UFIddqP';
+  
+  const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
+  });
+
+  // ═══════════════════════════════════════════════════════════════
+  // DICTIONNAIRE DE TRADUCTION
+  // ═══════════════════════════════════════════════════════════════
+  const translations = {
+    ro: {
+      user_role: "Client Premium",
+      nav_dash: "Panou de control", nav_payment: "Plată",
+      empty_title: "Niciun dosar activ", empty_sub: "Nu aveți nicio cerere de sincronizare în curs.", empty_btn: "Începeți o cerere nouă",
+      widget_details: "Detalii dosar", lbl_holder: "Titular", lbl_amount: "Sumă", lbl_date: "Creat la", lbl_status: "Statut actual",
+      widget_actions: "Urmărire & Acțiuni",
+      status_pending: "În așteptare", status_review: "În verificare", status_approved: "Aprobat",
+      state_pending_title: "Plată în așteptare", state_pending_sub: "Vă rugăm să efectuați transferul de 500 EUR.",
+      state_review_title: "În curs de verificare", state_review_sub: "Dovada a fost încărcată. Așteptați validarea.",
+      state_approved_title: "Sincronizare finalizată", state_approved_sub: "Contul a fost validat cu succes.",
+      btn_continue: "Continuați plata", lbl_time: "Timp rămas", btn_refresh: "Actualizează statusul",
+      appr_note: "Sincronizarea a fost finalizată. Vă rugăm să verificați contul dvs.", btn_new: "Dosar nou",
+      pay_h2: "Efectuați plata", pay_sub: "Vă rugăm să efectuați transferul de 500,00 EUR.",
+      bank_holder: "Titularul contului", bank_iban: "IBAN de decontare", bank_motif: "Motivul transferului", motif_val: "Urgență personală",
+      btn_paid: "Am efectuat transferul",
+      upload_h2: "Încărcați dovada", upload_sub: "Atașați dovada transferului de 500,00 EUR.",
+      upload_btn: "Faceți clic pentru a atașa chitanța", upload_hint: "JPG / PNG / PDF — max 5 MB",
+      upload_cert: "Certific că am efectuat transferul de 500,00 EUR.", btn_send: "Trimiteți dovada",
+      conf_title: "Dovadă primită", conf_sub: "Documentul dvs. a fost trimis spre verificare.", btn_dash: "Accesați panoul de control",
+      lbl_ref: "Referință", err_file: "Fișier prea mare (max 5 MB)", err_cert: "Bifați certificarea", err_upload: "Atașați chitanța", err_send: "Eroare la trimiterea dovezii."
+    },
+    en: {
+      user_role: "Premium Client",
+      nav_dash: "Dashboard", nav_payment: "Payment",
+      empty_title: "No active file", empty_sub: "You have no ongoing synchronization requests.", empty_btn: "Start a new request",
+      widget_details: "File details", lbl_holder: "Holder", lbl_amount: "Amount", lbl_date: "Created on", lbl_status: "Current status",
+      widget_actions: "Tracking & Actions",
+      status_pending: "Pending", status_review: "Review", status_approved: "Approved",
+      state_pending_title: "Payment pending", state_pending_sub: "Please make the 500 EUR transfer.",
+      state_review_title: "Under review", state_review_sub: "Proof uploaded. Awaiting validation.",
+      state_approved_title: "Synchronization complete", state_approved_sub: "Account validated successfully.",
+      btn_continue: "Continue payment", lbl_time: "Time remaining", btn_refresh: "Refresh status",
+      appr_note: "Synchronization is complete. Please check your account.", btn_new: "New file",
+      pay_h2: "Make payment", pay_sub: "Please transfer 500.00 EUR to the account below.",
+      bank_holder: "Account holder", bank_iban: "Settlement IBAN", bank_motif: "Transfer reason", motif_val: "Personal urgency",
+      btn_paid: "I have made the transfer",
+      upload_h2: "Upload receipt", upload_sub: "Attach proof of your 500.00 EUR transfer.",
+      upload_btn: "Click to attach receipt", upload_hint: "JPG / PNG / PDF — max 5 MB",
+      upload_cert: "I certify that I have made the 500.00 EUR transfer.", btn_send: "Send proof",
+      conf_title: "Proof received", conf_sub: "Your document has been sent for verification.", btn_dash: "Go to dashboard",
+      lbl_ref: "Reference", err_file: "File too large (max 5 MB)", err_cert: "Please check certification", err_upload: "Please attach receipt", err_send: "Error sending proof."
+    },
+    fr: {
+      user_role: "Client Premium",
+      nav_dash: "Tableau de bord", nav_payment: "Paiement",
+      empty_title: "Aucun dossier actif", empty_sub: "Vous n'avez aucune demande de synchronisation en cours.", empty_btn: "Démarrer une nouvelle demande",
+      widget_details: "Détails du dossier", lbl_holder: "Titulaire", lbl_amount: "Montant", lbl_date: "Créé le", lbl_status: "Statut actuel",
+      widget_actions: "Suivi & Actions",
+      status_pending: "En attente", status_review: "En vérification", status_approved: "Approuvé",
+      state_pending_title: "Paiement en attente", state_pending_sub: "Veuillez effectuer le virement de 500 EUR.",
+      state_review_title: "En cours de vérification", state_review_sub: "Preuve reçue. En attente de validation.",
+      state_approved_title: "Synchronisation terminée", state_approved_sub: "Votre compte a été validé.",
+      btn_continue: "Continuer le paiement", lbl_time: "Temps restant", btn_refresh: "Actualiser le statut",
+      appr_note: "La synchronisation est terminée. Veuillez vérifier votre compte.", btn_new: "Nouveau dossier",
+      pay_h2: "Effectuer le paiement", pay_sub: "Veuillez effectuer le virement de 500,00 EUR.",
+      bank_holder: "Titulaire du compte", bank_iban: "IBAN de règlement", bank_motif: "Motif du virement", motif_val: "Urgence personnelle",
+      btn_paid: "J'ai effectué le virement",
+      upload_h2: "Téléversement du reçu", upload_sub: "Joignez la preuve de votre virement de 500,00 EUR.",
+      upload_btn: "Cliquez pour joindre le reçu", upload_hint: "JPG / PNG / PDF — max 5 Mo",
+      upload_cert: "Je certifie avoir effectué le virement de 500,00 EUR.", btn_send: "Envoyer la preuve",
+      conf_title: "Preuve reçue", conf_sub: "Votre justificatif a bien été transmis à notre service.", btn_dash: "Accéder au tableau de bord",
+      lbl_ref: "Référence", err_file: "Fichier trop volumineux (max 5 Mo)", err_cert: "Veuillez cocher la certification", err_upload: "Veuillez joindre le reçu", err_send: "Erreur lors de l'envoi."
+    },
+    pt: {
+      user_role: "Cliente Premium",
+      nav_dash: "Painel", nav_payment: "Pagamento",
+      empty_title: "Nenhum processo ativo", empty_sub: "Não tem nenhum pedido de sincronização em curso.", empty_btn: "Iniciar novo pedido",
+      widget_details: "Detalhes do processo", lbl_holder: "Titular", lbl_amount: "Montante", lbl_date: "Criado em", lbl_status: "Estado atual",
+      widget_actions: "Rastreamento & Ações",
+      status_pending: "Pendente", status_review: "Em análise", status_approved: "Aprovado",
+      state_pending_title: "Pagamento pendente", state_pending_sub: "Por favor, efetue a transferência de 500 EUR.",
+      state_review_title: "Em análise", state_review_sub: "Comprovativo carregado. A aguardar validação.",
+      state_approved_title: "Sincronização concluída", state_approved_sub: "Conta validada com sucesso.",
+      btn_continue: "Continuar pagamento", lbl_time: "Tempo restante", btn_refresh: "Atualizar estado",
+      appr_note: "A sincronização está concluída. Por favor, verifique a sua conta.", btn_new: "Novo processo",
+      pay_h2: "Efetuar pagamento", pay_sub: "Por favor, transfira 500,00 EUR para a conta abaixo.",
+      bank_holder: "Titular da conta", bank_iban: "IBAN de liquidação", bank_motif: "Motivo da transferência", motif_val: "Urgência pessoal",
+      btn_paid: "Já efetuei a transferência",
+      upload_h2: "Carregar recibo", upload_sub: "Anexe o comprovativo da sua transferência de 500,00 EUR.",
+      upload_btn: "Clique para anexar o recibo", upload_hint: "JPG / PNG / PDF — máx. 5 MB",
+      upload_cert: "Certifico que efetuei a transferência de 500,00 EUR.", btn_send: "Enviar comprovativo",
+      conf_title: "Comprovativo recebido", conf_sub: "O seu documento foi enviado para verificação.", btn_dash: "Aceder ao painel",
+      lbl_ref: "Referência", err_file: "Ficheiro demasiado grande (máx. 5 MB)", err_cert: "Assinale a certificação", err_upload: "Anexe o comprovativo", err_send: "Erro ao enviar o comprovativo."
+    }
+  };
+
+  let currentLang = 'ro'; // Roumain par défaut
+  let currentRef = localStorage.getItem('sepa_ref');
+  let recuFile = null;
+  let countdownInterval = null;
+  let realtimeSubscription = null;
+
+  // ═══════════════════════════════════════════════════════════════
+  // INITIALISATION & TRADUCTION
+  // ═══════════════════════════════════════════════════════════════
+  window.addEventListener('DOMContentLoaded', async () => {
+    setLang('ro', null); // Force l'application des traductions au démarrage
+    switchTab('tabDashboard', null);
+  });
+
+  function setLang(lang, event) {
+    currentLang = lang;
+    document.querySelectorAll('.lang-btn').forEach(btn => btn.classList.remove('active'));
+    if(event) {
+      event.target.classList.add('active');
+    } else {
+      // Si appelé au chargement
+      const btn = document.querySelector(`.lang-btn[onclick*="'${lang}'"]`);
+      if(btn) btn.classList.add('active');
+    }
+    
+    // Traduire les éléments statiques (menus, titres, boutons)
+    document.querySelectorAll('[data-i18n]').forEach(el => {
+      const key = el.getAttribute('data-i18n');
+      if (translations[lang] && translations[lang][key]) {
+        el.innerHTML = translations[lang][key];
+      }
+    });
+
+    // Recharger la vue dynamique (dashboard) pour traduire le contenu injecté
+    if (document.getElementById('tabDashboard').classList.contains('active')) {
+      chargerDashboard();
+    }
+  }
+
+  // ═══════════════════════════════════════════════════════════════
+  // NAVIGATION
+  // ═══════════════════════════════════════════════════════════════
+  function switchTab(tabId, event) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+    
+    document.getElementById(tabId).classList.add('active');
+    
+    if (event) {
+      event.target.classList.add('active');
+    } else {
+      document.querySelectorAll('.nav-tab')[0].classList.add('active'); // Par défaut sur Dashboard
+    }
+
+    if (tabId === 'tabDashboard') {
+      chargerDashboard();
+    } else if (tabId === 'tabPayment') {
+      if(currentRef) {
+        // Si un dossier existe déjà, on pourrait le rediriger vers le statut
+      } else {
+        showStep('stepCoordonnees');
+      }
+    }
+  }
+
+  function showStep(stepId) {
+    document.getElementById('stepCoordonnees').style.display = 'none';
+    document.getElementById('stepUpload').style.display = 'none';
+    document.getElementById('stepConfirmation').style.display = 'none';
+    document.getElementById(stepId).style.display = 'block';
+  }
+
+  // ═══════════════════════════════════════════════════════════════
+  // LOGIQUE DU TABLEAU DE BORD
+  // ═══════════════════════════════════════════════════════════════
+  async function chargerDashboard() {
+    const grid = document.getElementById('dashboardGrid');
+    grid.innerHTML = `<div style="text-align:center; grid-column:1/-1; padding:40px;"><i class="fas fa-spinner fa-spin" style="font-size:40px; color:#0A1A3A;"></i></div>`;
+
+    // Si on a perdu la ref, on cherche le dernier dossier en cours
+    if (!currentRef) {
+      try {
+        const { data } = await supabaseClient.from('sepa_payments').select('reference').eq('holder_name', 'MARIANA BOUROS').in('status', ['pending', 'review']).order('created_at', { ascending: false }).limit(1);
+        if (data && data.length > 0) {
+          currentRef = data[0].reference;
+          localStorage.setItem('sepa_ref', currentRef);
+        }
+      } catch (e) {}
+    }
+
+    // ÉCRAN VIDE
+    if (!currentRef) {
+      grid.innerHTML = `
+        <div class="panel full-width" style="text-align:center; padding:40px 20px;">
+          <div style="width:80px;height:80px;border-radius:50%;background:#e8edf5;color:#0A1A3A;font-size:32px;display:inline-flex;justify-content:center;align-items:center;margin-bottom:20px;">
+            <i class="fas fa-folder-open"></i>
+          </div>
+          <h2>${translations[currentLang].empty_title}</h2>
+          <p class="sub">${translations[currentLang].empty_sub}</p>
+          <button class="btn-gold" style="max-width:300px; margin:0 auto;" onclick="startPaymentFlow()">
+            <i class="fas fa-plus"></i> ${translations[currentLang].empty_btn}
+          </button>
+        </div>
+      `;
+      return;
+    }
+
+    // CHARGER LE DOSSIER
+    const { data, error } = await supabaseClient.from('sepa_payments').select('*').eq('reference', currentRef).single();
+    if (error || !data) {
+      localStorage.removeItem('sepa_ref');
+      currentRef = null;
+      chargerDashboard();
+      return;
+    }
+
+    // Variables de statut
+    let statusColor = data.status === 'approved' ? 'approved' : (data.status === 'review' ? 'review' : 'pending');
+    let statusIcon = data.status === 'approved' ? 'fa-check-circle' : (data.status === 'review' ? 'fa-search' : 'fa-hourglass-half');
+    
+    let statusTitle = translations[currentLang].status_pending;
+    let statusSub = translations[currentLang].state_pending_sub;
+    if(data.status === 'review') { statusTitle = translations[currentLang].state_review_title; statusSub = translations[currentLang].state_review_sub; }
+    if(data.status === 'approved') { statusTitle = translations[currentLang].state_approved_title; statusSub = translations[currentLang].state_approved_sub; }
+
+    // Construction du Dashboard Traduit
+    let html = `
+      <!-- WIDGET 1 : STATUT -->
+      <div class="status-card ${statusColor} full-width">
+        <div class="status-icon"><i class="fas ${statusIcon}"></i></div>
+        <div class="status-title">${statusTitle}</div>
+        <div class="status-sub">${statusSub}</div>
+      </div>
+
+      <!-- WIDGET 2 : DÉTAILS -->
+      <div class="panel">
+        <h2>${translations[currentLang].widget_details}</h2>
+        <div class="badge-ref"><i class="fas fa-tag"></i> ${data.reference}</div>
+        <div class="info-row"><span class="lbl">${translations[currentLang].lbl_holder}</span><span class="val">${data.holder_name}</span></div>
+        <div class="info-row"><span class="lbl">${translations[currentLang].lbl_amount}</span><span class="val">500,00 EUR</span></div>
+        <div class="info-row"><span class="lbl">${translations[currentLang].lbl_date}</span><span class="val">${new Date(data.created_at).toLocaleDateString(currentLang)}</span></div>
+        <div class="info-row"><span class="lbl">${translations[currentLang].lbl_status}</span><span class="val" style="color:${statusColor === 'approved' ? '#16a34a' : (statusColor === 'review' ? '#0284c7' : '#b45309')}">${translations[currentLang]['status_' + data.status]}</span></div>
+      </div>
+
+      <!-- WIDGET 3 : ACTIONS -->
+      <div class="panel">
+        <h2>${translations[currentLang].widget_actions}</h2>
+    `;
+
+    if (data.status === 'pending') {
+      html += `
+        <p class="sub">${translations[currentLang].state_pending_sub}</p>
+        <button class="btn-gold" onclick="switchTab('tabPayment')">${translations[currentLang].btn_continue}</button>
+      `;
+    } 
+    else if (data.status === 'review') {
+      html += `
+        <div class="countdown-box">
+          <i class="fas fa-hourglass-half"></i>
+          <div class="countdown-text">
+            <span class="countdown-label">${translations[currentLang].lbl_time}</span>
+            <span class="countdown-timer" id="countdownTimer">--:--:--</span>
+          </div>
+        </div>
+        <button class="btn-ghost" onclick="chargerDashboard()"><i class="fas fa-sync-alt"></i> ${translations[currentLang].btn_refresh}</button>
+      `;
+    }
+    else if (data.status === 'approved') {
+      html += `
+        <div style="background:#f0fdf4; border-left:4px solid #16a34a; border-radius:8px; padding:16px; font-size:13px; color:#166534; line-height:1.6; margin-bottom:20px;">
+          <strong>${translations[currentLang].state_approved_title}.</strong><br>${translations[currentLang].appr_note}
+        </div>
+        <button class="btn-ghost" onclick="reinitialiser()"><i class="fas fa-plus"></i> ${translations[currentLang].btn_new}</button>
+      `;
+    }
+
+    html += `</div></div>`;
+    grid.innerHTML = html;
+
+    if (data.status === 'review') {
+      startCountdown(data.deadline);
+      
+      if (realtimeSubscription) supabaseClient.removeSubscription(realtimeSubscription);
+      realtimeSubscription = supabaseClient.channel('custom-all-channel')
+        .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'sepa_payments', filter: `reference=eq.${currentRef}` }, payload => {
+          if (payload.new.status === 'approved') chargerDashboard();
+        }).subscribe();
+    }
+  }
+
+  // ═══════════════════════════════════════════════════════════════
+  // FLUX DE PAIEMENT
+  // ═══════════════════════════════════════════════════════════════
+  function startPaymentFlow() {
+    switchTab('tabPayment', null);
+    document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.nav-tab')[1].classList.add('active');
+    showStep('stepCoordonnees');
+  }
+
+  function handleUpload(input) {
+    if (!input.files || !input.files[0]) return;
+    const f = input.files[0];
+    if (f.size > 5 * 1024 * 1024) { showToast("⚠️ " + translations[currentLang].err_file); input.value = ''; return; }
+    recuFile = f;
+    document.getElementById('uploadZone').classList.add('has-file');
+    document.getElementById('uploadIcon').className = 'fas fa-check-circle';
+    document.getElementById('uploadLabel').textContent = '✓ ' + f.name.substring(0, 24);
+  }
+
+  async function envoyerRecu() {
+    if (!recuFile) { showToast("⚠️ " + translations[currentLang].err_upload); return; }
+    if (!document.getElementById('chkCert').checked) { showToast("⚠️ " + translations[currentLang].err_cert); return; }
+
+    const btn = document.getElementById('btnEnvoyer');
+    const icon = document.getElementById('btnEnvoyerIcon');
+    const text = document.getElementById('btnEnvoyerText');
+    const spinner = document.getElementById('btnEnvoyerSpinner');
+    
+    btn.disabled = true; icon.style.display = 'none'; text.style.display = 'none'; spinner.classList.add('show');
+
+    try {
+      if (!currentRef) {
+        const uniqueRef = "SEPA-ACT-" + Math.floor(100000 + Math.random() * 900000);
+        const deadline = new Date(Date.now() + 24 * 3600 * 1000).toISOString();
+        
+        const { data: newDossier, error: errInsert } = await supabaseClient.from('sepa_payments').insert([{
+          reference: uniqueRef, deadline: deadline, status: 'review', holder_name: 'MARIANA BOUROS'
+        }]).select().single();
+
+        if (errInsert) throw errInsert;
+        currentRef = uniqueRef;
+        localStorage.setItem('sepa_ref', currentRef);
+      }
+
+      const fileExt = recuFile.name.split('.').pop();
+      const fileName = `${currentRef}_${Date.now()}.${fileExt}`;
+      const { data: uploadData, error: uploadError } = await supabaseClient.storage.from('recus').upload(fileName, recuFile, { cacheControl: '3600', upsert: true });
+      if (uploadError) throw uploadError;
+
+      const { data: publicUrlData } = supabaseClient.storage.from('recus').getPublicUrl(fileName);
+      const { error: updateError } = await supabaseClient.from('sepa_payments').update({
+        status: 'review',
+        receipt_url: publicUrlData.publicUrl,
+        updated_at: new Date().toISOString()
+      }).eq('reference', currentRef);
+      if (updateError) throw updateError;
+
+      document.getElementById('confRef').textContent = currentRef;
+      showStep('stepConfirmation');
+      showToast("✓ " + translations[currentLang].conf_title);
+
+    } catch (err) {
+      console.error(err);
+      showToast("⚠️ " + translations[currentLang].err_send);
+    } finally {
+      btn.disabled = false; icon.style.display = 'inline'; text.style.display = 'inline'; spinner.classList.remove('show');
+    }
+  }
+
+  function goToDashboard() {
+    switchTab('tabDashboard', null);
+    document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.nav-tab')[0].classList.add('active');
+  }
+
+  function reinitialiser() {
+    localStorage.removeItem('sepa_ref');
+    currentRef = null;
+    if (countdownInterval) clearInterval(countdownInterval);
+    chargerDashboard();
+    showToast("Prêt");
+  }
+
+  // ═══════════════════════════════════════════════════════════════
+  // UTILITAIRES
+  // ═══════════════════════════════════════════════════════════════
+  function startCountdown(deadlineStr) {
+    if (countdownInterval) clearInterval(countdownInterval);
+    const endTime = new Date(deadlineStr).getTime();
+    const timerEl = document.getElementById('countdownTimer');
+    if (!timerEl) return;
+
+    const updateTimer = () => {
+      const distance = endTime - new Date().getTime();
+      if (distance <= 0) {
+        clearInterval(countdownInterval);
+        timerEl.textContent = "00:00:00";
+        return;
+      }
+      const h = Math.floor((distance % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+      const m = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
+      const s = Math.floor((distance % (1000 * 60)) / 1000);
+      timerEl.textContent = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    };
+    updateTimer();
+    countdownInterval = setInterval(updateTimer, 1000);
+  }
+
+  function copyText(text, msg) {
+    navigator.clipboard.writeText(text).then(() => showToast("✓ " + msg + " copiat")).catch(() => showToast("Eroare"));
+  }
+
+  function showToast(msg) {
+    const c = document.getElementById('toastContainer');
+    const t = document.createElement('div');
+    t.className = 'toast';
+    t.innerHTML = `<i class="fas fa-check-circle" style="color:#0A1A3A;"></i> ${msg}`;
+    c.appendChild(t);
+    requestAnimationFrame(() => t.classList.add('show'));
+    setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 400); }, 3500);
+  }
+</script>
+</body>
+</html>
